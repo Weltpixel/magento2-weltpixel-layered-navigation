@@ -1,0 +1,65 @@
+<?php
+// @codingStandardsIgnoreFile
+?>
+
+<?php $attributeId = $block->getAttributeId()?>
+<?php $isMulti = $block->getIsMultiselect()?>
+<?php $canShowQty = (is_null($block->getShowQty())) ? $this->helper('\Magento\Catalog\Helper\Data')->shouldDisplayProductCountOnLayer() : $block->getShowQty();?>
+<?php $canShowInstantSearch = $block->canShowInstantSearch() ? 'desktop' : ''?>
+<?php $canShowInstantSearchMobile = $block->canShowInstantSearchMobile() ? 'mobile' : ''?>
+<?php $categoryParamLabel = $block->getCategoryParamLabel()?>
+<?php $ratingParamLabel = $block->getRatingParamLabel()?>
+
+<?php
+$listItemStyle = 'display: none';
+if ($attributeId == \WeltPixel\LayeredNavigation\Helper\Data::RATING_PARAM_LABEL) {
+    $listItemStyle = '';
+}
+
+?>
+
+<div class="wp-instant-search-wrapper <?= $block->escapeHtmlAttr($canShowInstantSearchMobile) ?> <?= $block->escapeHtmlAttr($canShowInstantSearch) ?>">
+    <input type="text" class="wp-instant-search-inp" id="instant_search_<?= $block->escapeHtmlAttr($attributeId) ?>" data-attr-id="<?= $block->escapeHtmlAttr($attributeId) ?>" placeholder="<?= $block->escapeHtmlAttr(__('Search for options ...')) ?>">
+</div>
+
+
+<ol class="items" id="<?= $block->escapeHtmlAttr($attributeId) ?>_items" >
+    <?php foreach ($filterItems as $filterItem): ?>
+    <?php $requestVar = $filterItem->getFilter()->getRequestVar();?>
+    <?php $filterItemVal = is_array($filterItem->getValue()) ? implode('-', $filterItem->getValue()) : $filterItem->getValue()?>
+    <?php $idAddOn = $attributeId?>
+    <?php if($requestVar == $categoryParamLabel):?>
+        <?php $dataOptPath = $categoryParamLabel.'='.$filterItemVal;?>
+    <?php elseif($requestVar == $ratingParamLabel):?>
+        <?php $dataOptPath = $ratingParamLabel.'='.$filterItemVal;?>
+        <?php $idAddOn = $ratingParamLabel?>
+    <?php else:?>
+        <?php $dataOptPath = $filterItem->getFilter()->getAttributeModel()->getAttributeCode().'='. $filterItemVal;?>
+    <?php endif;?>
+        <li class="item" style="<?= $block->escapeHtmlAttr($listItemStyle) ?>" id="wp_ln_attr_<?= $block->escapeHtmlAttr($idAddOn) ?>_<?= $block->escapeHtmlAttr(is_array($filterItem->getValue()) ? implode('-', $filterItem->getValue()) : $filterItem->getValue()) ?>">
+            <?php if ($filterItem->getCount() > 0): $filter = $filterItem->getFilter();?>
+                <a href="<?= $block->escapeUrl($filterItem->getUrl()) ?>"
+                   data-opt-path="<?= $block->escapeHtmlAttr($dataOptPath) ?>"
+                   data-is-multi="<?= /* @noEscape */ $isMulti ?>">
+                    <?= /* @noEscape */ $filterItem->getLabel() ?>
+                    <?php if ($canShowQty): ?>
+                        <span class="count"><?= /* @noEscape */ $filterItem->getCount() ?><span class="filter-count-label">
+                            <?php if ($filterItem->getCount() == 1):?> <?= /* @noEscape */ __('item') ?><?php else:?> <?= /* @noEscape */ __('items') ?><?php endif;?></span></span>
+                    <?php endif; ?>
+                </a>
+            <?php else:?>
+                <a href="#" class="wp-filter-disabled" disabled="disabled"><?= /* @noEscape */ $filterItem->getLabel() ?></a>
+                <?php if ($canShowQty): ?>
+                    <span class="count"><?= /* @noEscape */ $filterItem->getCount() ?><span class="filter-count-label">
+                        <?php if ($filterItem->getCount() == 1):?><?= /* @noEscape */ __('item') ?><?php else:?><?= /* @noEscape */ __('items') ?><?php endif;?></span></span>
+                <?php endif; ?>
+            <?php endif; ?>
+        </li>
+    <?php endforeach ?>
+    <?php if($requestVar != $ratingParamLabel):?>
+        <div class="wp-ln-actions" data-visibleItems="<?= /* @noEscape */ (int) $block->getVisibleItems() ?>" data-visibleItemsStep="<?= /* @noEscape */ (int) $block->getVisibleItemsStep() ?>" data-attrId="<?= $block->escapeHtmlAttr($attributeId) ?>">
+            <b id="showLess_<?= /* @noEscape */ $attributeId?>"  class="wp-ln-action wp-ln-show-less icon-line-arrow-up"></b>
+            <b id="loadMore_<?= /* @noEscape */ $attributeId?>" class="wp-ln-action wp-ln-load-more icon-line-arrow-down"></b>
+        </div>
+    <?php endif;?>
+</ol>
