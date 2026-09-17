@@ -41,6 +41,7 @@ $filterButtonHoverColor = ($horizontalSbDesignVersion === 'v3' ? $_helper->getHo
 $filterTextHoverColor = ($horizontalSbDesignVersion === 'v3' ? $_helper->getHorizontalV3FiltersTextHoverColor() : '');
 $filtersBorderColor = ($_helper->getHorizontalFiltersBorderColor() ?  $_helper->getHorizontalFiltersBorderColor() : '');
 $isMultiSelectOptionDisplayEnabled = $_helper->displayMultiselectAttributeSelectedOptions();
+$isMultiselectFilterLogicEnabled = $_helper->isMultiselectFilterLogicEnabled() ? '1' : '0';
 
 /* Sticky Filters */
 $mobileBreakpoint = ($_helper->getMobileThreshold() === '' ? '768' : $_helper->getMobileThreshold());
@@ -219,6 +220,7 @@ $isStickyFiltersEnabled = ($horizontalSbDesignVersion === 'v2' ? $_helper->isHor
         });
 
         <?php if ($jsClass): ?>
+            window.wpMultiselectFilterLogicEnabled = <?= /* @noEscape */ $isMultiselectFilterLogicEnabled ?>;
             require.config({
                 map: {
                     '*': {

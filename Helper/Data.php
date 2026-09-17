@@ -108,6 +108,15 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
 
     /**
      * @param int $storeId
+     * @return bool
+     */
+    public function isMultiselectFilterLogicEnabled($storeId = null)
+    {
+        return $this->scopeConfig->isSetFlag('weltpixel_layerednavigation/general/multiselect_filter_logic', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+    }
+
+    /**
+     * @param int $storeId
      * @return mixed
      */
     public function isAjaxScrollToTopEnabled($storeId = null)
@@ -517,9 +526,97 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      * @param null $storeId
      * @return string
      */
+    /**
+     * Allow only a genuine CSS colour through, so an admin config value cannot
+     * break out of the inline <style> block it is emitted into. Anything else
+     * falls back to the supplied default.
+     *
+     * @param mixed $value
+     * @param string $fallback
+     * @return string
+     */
+    protected function _cssColor($value, $fallback = '')
+    {
+        if (!is_scalar($value)) {
+            return $fallback;
+        }
+        $value = trim((string)$value);
+        if ($value === '') {
+            return $fallback;
+        }
+        /** #rgb, #rgba, #rrggbb, #rrggbbaa */
+        if (preg_match('/^#[0-9a-fA-F]{3,8}$/', $value)) {
+            return $value;
+        }
+        /** A bare keyword: transparent, inherit, currentColor, red. No punctuation is possible. */
+        if (preg_match('/^[a-zA-Z]+$/', $value)) {
+            return $value;
+        }
+        /** rgb() rgba() hsl() hsla(), whose argument list cannot contain ; { } or : */
+        if (preg_match('/^(?:rgba?|hsla?)\(\s*[0-9a-zA-Z.,%\s\/+-]+\s*\)$/', $value)) {
+            return $value;
+        }
+        return $fallback;
+    }
+
+    /**
+     * Allow only a single CSS length (or calc()) through, for the same reason
+     * as _cssColor.
+     *
+     * @param mixed $value
+     * @param string $fallback
+     * @return string
+     */
+    protected function _cssLength($value, $fallback = '')
+    {
+        if (!is_scalar($value)) {
+            return $fallback;
+        }
+        $value = trim((string)$value);
+        if ($value === '') {
+            return $fallback;
+        }
+        $length = '(?:auto|inherit|initial|unset|0|[+-]?\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|pt|ex|ch))';
+        if (preg_match('/^' . $length . '$/i', $value)) {
+            return $value;
+        }
+        /** calc(), whose expression cannot contain ; { } or : either */
+        if (preg_match('/^calc\(\s*[0-9a-zA-Z.%\s()+*\/-]+\s*\)$/i', $value)) {
+            return $value;
+        }
+        return $fallback;
+    }
+
+    /**
+     * Allow only a CSS border shorthand (width style [color]), e.g. "1px solid"
+     * or "2px dashed #ccc", so the Border config field cannot break out of the
+     * inline <style> block either.
+     *
+     * @param mixed $value
+     * @param string $fallback
+     * @return string
+     */
+    protected function _cssBorder($value, $fallback = '')
+    {
+        if (!is_scalar($value)) {
+            return $fallback;
+        }
+        $value = trim((string)$value);
+        if ($value === '') {
+            return $fallback;
+        }
+        $length = '[+-]?\d+(?:\.\d+)?(?:px|em|rem|%|pt)';
+        $style = '(?:none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)';
+        $color = '(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgba?|hsla?)\([0-9a-zA-Z.,%\s\/+-]+\))';
+        if (preg_match('/^' . $length . '\s+' . $style . '(?:\s+' . $color . ')?$/', $value)) {
+            return $value;
+        }
+        return $fallback;
+    }
+
     public function getHorizontalV3FiltersButtonColor($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_button_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssColor($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_button_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**
@@ -528,7 +625,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalV3FiltersTextColor($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_text_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssColor($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_text_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**
@@ -537,7 +634,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalV3FiltersButtonHoverColor($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_button_hover_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssColor($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_button_hover_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**
@@ -546,7 +643,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalV3FiltersTextHoverColor($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_text_hover_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssColor($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_filters_text_hover_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
 
@@ -556,7 +653,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalFiltersBorder($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssBorder($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**
@@ -565,7 +662,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalFiltersBorderRadius($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border_radius', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssLength($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border_radius', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**
@@ -574,7 +671,7 @@ class Data extends \Magento\Framework\App\Helper\AbstractHelper
      */
     public function getHorizontalFiltersBorderColor($storeId = null)
     {
-        return $this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId);
+        return $this->_cssColor($this->scopeConfig->getValue('weltpixel_layerednavigation/sidebar/horizontal_v3_border_color', \Magento\Store\Model\ScopeInterface::SCOPE_STORE, $storeId));
     }
 
     /**

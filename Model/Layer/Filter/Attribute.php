@@ -66,6 +66,11 @@ class Attribute extends AbstractFilter
      */
     protected $string;
 
+    /**
+     * @var \Magento\Framework\App\RequestInterface
+     */
+    protected $request;
+
 
     /**
      * @var int
@@ -85,6 +90,7 @@ class Attribute extends AbstractFilter
      * @param LayerFilter $layerFilter
      * @param AttributeOptions $attributeOptions
      * @param \Magento\Framework\Stdlib\StringUtils $string
+     * @param \Magento\Framework\App\RequestInterface $request
      * @param array $data
      * @throws \Magento\Framework\Exception\LocalizedException
      */
@@ -99,6 +105,7 @@ class Attribute extends AbstractFilter
         LayerFilter $layerFilter,
         AttributeOptions $attributeOptions,
         \Magento\Framework\Stdlib\StringUtils $string,
+        \Magento\Framework\App\RequestInterface $request,
         array $data = []
     )
     {
@@ -115,6 +122,7 @@ class Attribute extends AbstractFilter
         $this->_layerFilter = $layerFilter;
         $this->_wpAttributeOptions = $attributeOptions;
         $this->string = $string;
+        $this->request = $request;
 
     }
 
@@ -198,9 +206,26 @@ class Attribute extends AbstractFilter
         $productCollection = $this->getLayer()->getProductCollection();
 
         if ($this->_isFilter && ( $this->_layerFilter->isMainFilter($this) || $wpLnAttributeOptions->getIsMultiselect())) {
-            $productCollection = $productCollection->getCollectionClone()
-                ->removeAttributeSearch($attribute->getAttributeCode());
-        }
+            if (!$this->_moduleHelper->isMultiselectFilterLogicEnabled()) {
+                $productCollection = $productCollection->getCollectionClone()
+                    ->removeAttributeSearch($attribute->getAttributeCode());
+            } else {
+                $firstMultiselectCode = $this->getFirstActiveMultiselectAttributeCode();
+                if ($firstMultiselectCode && $attribute->getAttributeCode() === $firstMultiselectCode) {
+                    $productCollection = $productCollection->getCollectionClone()
+                        ->removeAttributeSearch($attribute->getAttributeCode());
+                }
+            }
+         }
+
+//        if ($this->_isFilter && $this->_moduleHelper->isMultiselectFilterLogicEnabled()
+//            && ($this->_layerFilter->isMainFilter($this) || $wpLnAttributeOptions->getIsMultiselect())) {
+//            $firstMultiselectCode = $this->getFirstActiveMultiselectAttributeCode();
+//            if ($firstMultiselectCode && $attribute->getAttributeCode() === $firstMultiselectCode) {
+//                $productCollection = $productCollection->getCollectionClone()
+//                    ->removeAttributeSearch($attribute->getAttributeCode());
+//            }
+//        }
 
         $optionsFacetedData = $productCollection->getFacetedData($attribute->getAttributeCode());
 
@@ -278,6 +303,41 @@ class Attribute extends AbstractFilter
         $isMultiselect = ($wpLnAttributeOptions) ? $wpLnAttributeOptions->getIsMultiselect() : false;
 
         return $isMultiselect;
+    }
+
+    /**
+     * Get the attribute code of the first active filter that is multiselect.
+     *
+     * @return string|null
+     */
+    protected function getFirstActiveMultiselectAttributeCode()
+    {
+        $filterOrder = $this->request->getParam('wp_filter_order');
+        if ($filterOrder) {
+            $orderedCodes = explode(',', $filterOrder);
+            $activeFilterCodes = [];
+            foreach ($this->getLayer()->getState()->getFilters() as $filterItem) {
+                $attrModel = $filterItem->getFilter()->getData('attribute_model');
+                if ($attrModel) {
+                    $activeFilterCodes[$attrModel->getAttributeCode()] = $attrModel->getId();
+                }
+            }
+            foreach ($orderedCodes as $code) {
+                $code = trim($code);
+                if (isset($activeFilterCodes[$code]) && $this->isMultiselect($activeFilterCodes[$code])) {
+                    return $code;
+                }
+            }
+        }
+
+        $activeFilters = $this->getLayer()->getState()->getFilters();
+        foreach ($activeFilters as $filterItem) {
+            $attrModel = $filterItem->getFilter()->getData('attribute_model');
+            if ($attrModel && $this->isMultiselect($attrModel->getId())) {
+                return $attrModel->getAttributeCode();
+            }
+        }
+        return null;
     }
 
     /**

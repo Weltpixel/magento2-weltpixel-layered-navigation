@@ -37,7 +37,7 @@
             ?>
             <li class="item" data-attr-id="<?= $block->escapeHtmlAttr($dataAttrId) ?>">
                 <span class="filter-label"><?= $block->escapeHtml(__($_filter->getName())) ?></span>
-                <span class="filter-value"><?= $block->escapeHtml($filterLabel) ?></span>
+                <span class="filter-value"><?= /* @noEscape */ $filterLabel ?></span>
                 <?php
                 $clearLinkUrl = $_filter->getClearLinkUrl();
                 $currentFilterName = $block->escapeHtml(__($_filter->getName())) . " " . $block->stripTags($_filter->getLabel());

@@ -103,12 +103,26 @@ class Rating extends \Magento\Catalog\Model\Layer\Filter\AbstractFilter
          * Filter must be string: $fromPrice-$toPrice
          */
         $filter = $request->getParam($this->getRequestVar());
-        if (!$filter) {
+        if (!$filter || is_array($filter)) {
             return $this;
         }
 
         $filters = explode(',',$filter);
-        $this->selectedOptionsCounter = count($filters);
+
+        // The rating percent is an integer 0-100. Validate and cast every bound
+        // before it reaches SQL: these values are concatenated into a raw
+        // Zend_Db_Expr below, so anything non-numeric would be a SQL injection.
+        $validRanges = [];
+        foreach ($filters as $reqFilter) {
+            $range = $this->parseRatingRange($reqFilter);
+            if ($range !== null) {
+                $validRanges[$reqFilter] = $range;
+            }
+        }
+        if (!$validRanges) {
+            return $this;
+        }
+        $this->selectedOptionsCounter = count($validRanges);
 
         $collection = $this->getLayer()->getProductCollection();
         $noRatingCollection = $collection->getCollectionClone();
@@ -116,10 +130,10 @@ class Rating extends \Magento\Catalog\Model\Layer\Filter\AbstractFilter
         $collection->getSelect()->joinLeft(array('rating'=> 'rating_option_vote_aggregated'),'e.entity_id =rating.entity_pk_value',array("percent"))
                                 ->where("rating.store_id = ?", $this->_storeManager->getStore()->getId())
                                 ->group('e.entity_id');
-        foreach($filters as  $reqFilter){
-            list($from,$to) = explode('-', $reqFilter);
+        $conditionArr = [];
+        foreach ($validRanges as $range) {
+            list($from, $to) = $range;
             $conditionArr[] = new \Zend_Db_Expr("rating.percent BETWEEN ".$from." AND ".$to);
-
         }
         $condString = '';
         foreach($conditionArr as $condition) {
@@ -128,7 +142,7 @@ class Rating extends \Magento\Catalog\Model\Layer\Filter\AbstractFilter
 
         $collection->getSelect()->where(substr($condString, 0, -2));
 
-        foreach($filters as  $reqFilter) {
+        foreach ($validRanges as $reqFilter => $range) {
 
             $state = $this->_createItem($this->getLabelHtml($reqFilter), $reqFilter)
                 ->setVar($this->_requestVar);
@@ -136,6 +150,34 @@ class Rating extends \Magento\Catalog\Model\Layer\Filter\AbstractFilter
         }
         $collection->getSize();
         return $this;
+    }
+
+    /**
+     * Validate a single "from-to" rating range and return it as [int, int].
+     *
+     * Returns null for anything that is not two numeric parts inside the 0-100
+     * percent range with from <= to, so a request value can never place raw
+     * text into the rating.percent SQL expression.
+     *
+     * @param string $piece
+     * @return int[]|null
+     */
+    private function parseRatingRange($piece)
+    {
+        $parts = explode('-', (string) $piece);
+        if (count($parts) !== 2) {
+            return null;
+        }
+        list($from, $to) = $parts;
+        if (!is_numeric($from) || !is_numeric($to)) {
+            return null;
+        }
+        $from = (int) $from;
+        $to = (int) $to;
+        if ($from < 0 || $to > 100 || $from > $to) {
+            return null;
+        }
+        return [$from, $to];
     }
 
     /**
@@ -198,8 +240,10 @@ class Rating extends \Magento\Catalog\Model\Layer\Filter\AbstractFilter
      */
     private function prepareData($filter,$collection,$i)
     {
-        $filter = explode('-', $filter);
-        list($from, $to) = $filter;
+        $filter = explode('-', (string) $filter);
+        // Cast the bounds to int before they enter the raw SQL expression below.
+        $from = isset($filter[0]) ? (int) $filter[0] : 0;
+        $to = isset($filter[1]) ? (int) $filter[1] : 0;
         $collection->clear();
 
         /** @var \Magento\CatalogSearch\Model\ResourceModel\Fulltext\Collection $productCollection */

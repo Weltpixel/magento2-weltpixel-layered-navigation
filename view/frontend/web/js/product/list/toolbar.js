@@ -127,6 +127,8 @@ define([
                 mergedPath = this.compareMergeParams(c[1], reqeustParams, clickOpt, isMulti);
             }
 
+            mergedPath = this._updateFilterOrder(mergedPath, clickOpt);
+
             self.elem = link;
 
             this.makeAjaxCall(urlParts[0], mergedPath, true);
@@ -199,6 +201,7 @@ define([
             }
             url = this.removeQueryStringParameter('ajax', url);
             url = this.removeQueryStringParameter('_', url);
+            url = this.removeQueryStringParameter('wp_filter_order', url);
             if (pushState && (typeof history.pushState === 'function')) {
                 history.pushState({}, null, url);
             }
@@ -695,6 +698,65 @@ define([
                 params[pair[0]] = decodeURIComponent(pair[1]);
             }
             return params;
+        },
+        _getFilterOrder: function () {
+            try {
+                var stored = sessionStorage.getItem('wp_filter_order');
+                return stored ? JSON.parse(stored) : [];
+            } catch (e) {
+                return [];
+            }
+        },
+        _setFilterOrder: function (order) {
+            try {
+                sessionStorage.setItem('wp_filter_order', JSON.stringify(order));
+            } catch (e) {}
+        },
+        _updateFilterOrder: function (mergedPath, clickOpt) {
+            if (!window.wpMultiselectFilterLogicEnabled) {
+                return mergedPath;
+            }
+
+            var order = this._getFilterOrder();
+
+            var activeKeys = {};
+            if (mergedPath) {
+                var pairs = mergedPath.split('&');
+                var nonFilterKeys = {
+                    'p': 1, 'q': 1, 'ajax': 1,
+                    'product_list_order': 1, 'product_list_dir': 1,
+                    'product_list_limit': 1, 'product_list_mode': 1
+                };
+                for (var i = 0; i < pairs.length; i++) {
+                    var key = pairs[i].split('=')[0];
+                    if (key && !nonFilterKeys[key]) {
+                        activeKeys[key] = true;
+                    }
+                }
+            }
+
+            var pruned = [];
+            for (var i = 0; i < order.length; i++) {
+                if (activeKeys[order[i]]) {
+                    pruned.push(order[i]);
+                }
+            }
+
+            if (clickOpt) {
+                var clickAttr = (typeof clickOpt === 'string') ? clickOpt.split('=')[0] : '';
+                if (clickAttr && activeKeys[clickAttr] && pruned.indexOf(clickAttr) === -1) {
+                    pruned.push(clickAttr);
+                }
+            }
+
+            this._setFilterOrder(pruned);
+
+            if (pruned.length > 0) {
+                var separator = (mergedPath && mergedPath.length > 0) ? '&' : '';
+                mergedPath += separator + 'wp_filter_order=' + pruned.join(',');
+            }
+
+            return mergedPath;
         }
 
     });

@@ -227,8 +227,12 @@ class Navigation extends \Magento\LayeredNavigation\Block\Navigation
             if (in_array($_filter->getFilter()->getRequestVar(), [$this->_wpHelper->getCategoryParamLabel(), $this->_wpHelper->getRatingParamLabel()])) {
                 continue;
             }
-            $dataAttrId = $_filter->getFilter()->getAttributeModel()->getAttributeId();
-            $stateFilterIds[] = $dataAttrId;
+            try {
+                $dataAttrId = $_filter->getFilter()->getAttributeModel()->getAttributeId();
+                $stateFilterIds[] = $dataAttrId;
+            } catch (\Magento\Framework\Exception\LocalizedException $e) {
+                continue;
+            }
         }
         $filters = $this->getFilters();
         $activeFilters = [];
@@ -257,7 +261,12 @@ class Navigation extends \Magento\LayeredNavigation\Block\Navigation
                         if($filter->getItemsCount()) $ctr++;
                         continue;
                     }
-                    $attributeId = $filter->getAttributeModel()->getAttributeId();
+                    try {
+                        $attributeId = $filter->getAttributeModel()->getAttributeId();
+                    } catch (\Magento\Framework\Exception\LocalizedException $e) {
+                        $ctr++;
+                        continue;
+                    }
                     $categoryVisibility = $this->getCategoryVisibility($attributeId);
                     if(!$categoryVisibility) {
                         continue;
